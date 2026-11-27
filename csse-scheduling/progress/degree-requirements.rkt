@@ -491,6 +491,10 @@
 (define (passed-upper-level-se-technical-elective? [cc : CatalogCycle]) : ReqFun
   (passed-one-of/req (hash-ref se-ul-te-course-table cc)))
 
+(define (passed-ee-technical-elective? [cc : CatalogCycle]) : ReqFun
+  (passed-one-of/req (append (hash-ref ee-te-sem-course-table cc)
+                             (maybe-q2s-list cc '("ee409" "ee402")))))
+
 ;; represents the requirement for a cpe technical elective
 (define (passed-cpe-technical-elective? [cc : CatalogCycle]) : ReqFun
   (passed-one-of/req (append (hash-ref cpe-te-course-table cc)
@@ -641,6 +645,7 @@
    (make-TE-requirements "csc" passed-csc-technical-elective? 4 #:sem #t)
    (make-TE-requirements "cpe" passed-cpe-technical-elective? 4 #:sem #t)
    (make-TE-requirements "se" passed-se-technical-elective? 4 #:sem #t)
+   (make-TE-requirements "ee" passed-ee-technical-elective? 4 #:sem #t)
    )))
 
 ;; Used to check that these names have entries in supervisory.rkt
@@ -1324,3 +1329,44 @@
 ;; what are the requirements of an incoming first-year?
 #;(missing-requirements (hash-ref program-requirements '((CSC) "2026-2028"))
                       '())
+
+(missing-requirements
+ (hash-ref program-requirements '((EE) "2026-2028"))
+ '((2238 "cpe133" 4000 "B")
+    (2238 "ee143" 1000 "A-")
+    (2238 "ee212" 3000 "C+")
+    (2238 "ee242" 1000 "A")
+    (2242 "cpe233" 0 "F")
+    (2242 "ee228" 0 "W")
+    (2242 "ee306" 3000 "D-")
+    (2242 "ee346" 1000 "A")
+    (2244 "ee228" 4000 "C+")
+    (2244 "ee255" 3000 "C")
+    (2244 "ee295" 1000 "A-")
+    (2248 "cpe233" 4000 "A")
+    (2248 "cpe328" 3000 "D")
+    (2248 "cpe368" 1000 "B")
+    (2252 "ee302" 3000 "B")
+    (2252 "ee307" 0 "D+")
+    (2252 "ee314" 3000 "B")
+    (2252 "ee342" 1000 "A-")
+    (2252 "ee347" 1000 "A-")
+    (2254 "ee307" 3000 "A")
+    (2254 "cpe329" 4000 "C+")
+    (2254 "ee335" 4000 "B")
+    (2254 "ee375" 1000 "A-")
+    (2258 "ee308" 3000 "B+")
+    (2258 "ee348" 1000 "A-")
+    (2258 "cpe441" 4000 "B")
+    (2258 "ee470" 3000 "C+")
+    (2258 "ee471" 1000 "B+")
+    (2262 "ee402" 0 "F")
+    (2262 "ee409" 3000 "B+")
+    (2262 "ee449" 1000 "A")
+    (2262 "ee460" 2000 "A-")
+    (2262 "cpe541" 4000 "C-")
+    (2264 "ee425" 0 "W")
+    (2264 "ee455" 0 "W")
+    (2264 "ee461" 2000 "A")
+    (2264 "ee470" 3000 "B+")
+    (2264 "ee471" 1000 "A-")))

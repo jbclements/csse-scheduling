@@ -471,17 +471,16 @@
     ("ee4459" 7)
     ("ee4461" 7)
     ;; not going to bother modeling this:
-    ;((ee-senior-design) 7)
+    ((ee-senior-design-lab-1) 7)
 
     ("ee4462" 8)
     ;; skipping this too:
-    ;((ee-senior-design-2) 8)
+    ((ee-senior-design-lab-2) 8)
     ;; these are all very rough; there's a separate
     ;; lower- and upper-level TE list...
-    ;; ugh, just disabling all of these:
-    #;((ee-TE-sem-1) 8)
-    #;((ee-TE-sem-2) 8)
-    #;((ee-TE-sem-3) 8)))
+    ((ee-TE-sem-0) 8)
+    ((ee-TE-sem-1) 8)
+    ((ee-TE-sem-2) 8)))
 
 ;; wrap a value in an LAC annotation
 (define-syntax islac

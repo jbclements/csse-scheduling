@@ -344,7 +344,7 @@
              (check-duplicates courses))))
   t)
 
-(define (table-pair [cc : CatalogCycle] [table-name : String])
+(define (table-pair/old [cc : CatalogCycle] [table-name : String])
   : (Pairof CatalogCycle (Listof String))
   (cons cc (convert-table-text cc table-name)))
 
@@ -354,12 +354,13 @@
 
 ;; given a table name and a list of cycles, read in the (2019-style)
 ;; text tables
-(define (cycles->table-pairs [table-name : String]
+(define (cycles->table-pairs/old [table-name : String]
                              [cycles : (Listof CatalogCycle)])
   : (Listof (Pair CatalogCycle (Listof Course-Id)))
   (for/list ([cc : CatalogCycle (in-list cycles)])
-    (table-pair cc table-name)))
+    (table-pair/old cc table-name)))
 
+;; this is the new style...
 (define (cycles->table-pair2s [table-name : String]
                               [cycles : (Listof CatalogCycle)])
   : (Listof (Pair CatalogCycle (Listof Course-Id)))
@@ -375,7 +376,7 @@
      table-name
      (ann (list (cons "2017-2019" 2017-csc-ul-te-courses)
                 (cons "2019-2020" 2019-2020-csc-ul-te-courses)
-                (table-pair "2020-2021" table-name)
+                (table-pair/old "2020-2021" table-name)
                 (table-pair2 "2021-2022" table-name)
                 (table-pair2 "2022-2026" table-name)
                 ;; not needed after 2026
@@ -389,7 +390,7 @@
      table-name
      (ann (list (cons "2017-2019" 2017-se-te-courses)
                 (cons "2019-2020" 2019-2020-se-te-courses)
-                (table-pair "2020-2021" table-name)
+                (table-pair/old "2020-2021" table-name)
                 (table-pair2 "2021-2022" table-name)
                 (table-pair2 "2022-2026" table-name)
                 (table-pair2 "2026-2028" table-name))
@@ -412,7 +413,7 @@
       (ann
        (list (cons "2017-2019" 2017-se-ul-te-courses)
              (cons "2019-2020" 2019-2020-se-ul-te-courses)
-             (table-pair "2020-2021" table-name))
+             (table-pair/old "2020-2021" table-name))
        (Listof (Pairof String (Listof String))))
       (map (λ ([cc : CatalogCycle]) : (Pairof CatalogCycle (Listof String))
              (table-pair2 cc table-name))
@@ -466,7 +467,7 @@
 ;; formats
 (define (read-table-pairs [table-name : String])
   (append
-   (cycles->table-pairs table-name (list "2019-2020" "2020-2021"))
+   (cycles->table-pairs/old table-name (list "2019-2020" "2020-2021"))
    (cycles->table-pair2s table-name (list "2021-2022" "2022-2026" "2026-2028"))))
 
 ;; for some tables, this will do the whole thing at once...
@@ -499,7 +500,7 @@
      table-name
      (ann (list (cons "2017-2019" 2017-csc-te-courses)
                 (cons "2019-2020" 2019-2020-csc-te-courses)
-                (table-pair "2020-2021" table-name)
+                (table-pair/old "2020-2021" table-name)
                 (table-pair2 "2021-2022" table-name)
                 (table-pair2 "2022-2026" table-name)
                 (table-pair2 "2026-2028" table-name))
@@ -517,6 +518,10 @@
 
 (define ee-te-other-table : CC-Course-Hash
   (read-cc-course-hash "ee-te-other"))
+
+;; semester-world:
+(define ee-te-sem-course-table : CC-Course-Hash
+  (read-cc-course-hash "ee-te-sem-course-table"))
 
 (module+ test
   (require typed/rackunit)
