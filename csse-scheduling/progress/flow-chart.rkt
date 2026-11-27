@@ -445,10 +445,48 @@
     
     ))
 
+;; JUST MODELING THE GENERAL CONCENTRATION...
+(define ee-2026-2028-flowchart : Flowchart-Spec
+  '(("ee1111" 1)
 
+    ("csc1001" 2)
+
+    ("ee2211" 3)
+    ("ee2241" 3)
+    ("cpe2300" 3)
+    ("cpe2301" 3)
+
+    ("ee2212" 4)
+    ("ee2328" 4)
+
+    ("ee3302" 5)
+    ("ee3306" 5)
+    ("ee3335" 5)
+
+    ("ee3255" 6)
+    ("ee3308" 6)
+    ("ee3329" 6)
+
+    ("ee4314" 7)
+    ("ee4459" 7)
+    ("ee4461" 7)
+    ;; not going to bother modeling this:
+    ;((ee-senior-design) 7)
+
+    ("ee4462" 8)
+    ;; skipping this too:
+    ;((ee-senior-design-2) 8)
+    ;; these are all very rough; there's a separate
+    ;; lower- and upper-level TE list...
+    ;; ugh, just disabling all of these:
+    #;((ee-TE-sem-1) 8)
+    #;((ee-TE-sem-2) 8)
+    #;((ee-TE-sem-3) 8)))
+
+;; wrap a value in an LAC annotation
 (define-syntax islac
   (syntax-rules ()
-    [(_ str) (ann str LAC)]))
+    [(_ val) (ann val LAC)]))
 
 (define-type LAC (List Any CatalogCycle))
 
@@ -468,6 +506,14 @@
      (cons (islac (list (list tag) cc))
            (append prelim-spec (list (list tag-123 12))))))
 
+;; a hack, really, making both ftf and non-ftf the same.
+(define (make-sem-flowchart-pair [tag : Symbol] [cc : CatalogCycle]
+                                 [spec : Flowchart-Spec])
+  : (Listof (Pairof LAC Flowchart-Spec))
+  (list
+     (cons (islac (list (list tag 'ftf) cc)) spec)
+     (cons (islac (list (list tag) cc)) spec)))
+
 
 (define all-flowcharts : (Immutable-HashTable LAC Flowchart-Spec)
   (make-immutable-hash
@@ -479,9 +525,7 @@
      (make-flowchart-pair 'CSC "2020-2021" csc-2020-2021-flowchart/pre)
      (make-flowchart-pair 'CSC "2021-2022" csc-2021-2022-flowchart/pre)
      (make-flowchart-pair 'CSC "2022-2026" csc-2022-2026-flowchart/pre)
-     (ann
-      (list (cons (ann (list '(CSC) "2026-2028") LAC) csc-2026-2028-flowchart))
-      (Listof (Pairof LAC Flowchart-Spec)))
+     (make-sem-flowchart-pair 'CSC "2026-2028" csc-2026-2028-flowchart)
      ;; SE
      (make-flowchart-pair 'SE "2017-2019" se-2017-2019-flowchart/pre)
      (make-flowchart-pair 'SE "2019-2020" se-2019-2020-flowchart/pre)
@@ -490,18 +534,14 @@
      (make-flowchart-pair 'SE "2021-2022" se-2020-2021-flowchart/pre)
      ;; ditto...
      (make-flowchart-pair 'SE "2022-2026" se-2020-2021-flowchart/pre)
-     (ann
-      (list (cons (ann (list '(SE) "2026-2028") LAC) se-2026-2028-flowchart))
-      (Listof (Pairof LAC Flowchart-Spec)))
+     (make-sem-flowchart-pair 'SE "2026-2028" se-2026-2028-flowchart)
      ;; CPE
      (make-flowchart-pair 'CPE "2017-2019" cpe-2017-2019-flowchart/pre)
      (make-flowchart-pair 'CPE "2019-2020" cpe-2019-2020-flowchart/pre)
      (make-flowchart-pair 'CPE "2020-2021" cpe-2020-2021-flowchart/pre)
      (make-flowchart-pair 'CPE "2021-2022" cpe-2020-2021-flowchart/pre)
      (make-flowchart-pair 'CPE "2022-2026" cpe-2022-2026-flowchart/pre)
-     (ann
-      (list (cons (ann (list '(CPE) "2026-2028") LAC) cpe-2026-2028-flowchart))
-      (Listof (Pairof LAC Flowchart-Spec)))
+     (make-sem-flowchart-pair 'CPE "2026-2028" cpe-2026-2028-flowchart)
      (ann
       (list 
           (cons (islac '((EE) "2019-2020")) ee-common-flowchart)
@@ -513,7 +553,8 @@
           (cons (islac '((EE) "2022-2026")) ee-2021-flowchart)
           (cons (islac '((EE ftf) "2022-2026")) ee-2021-flowchart)
           )
-      (Listof (Pair LAC Flowchart-Spec))))))
+      (Listof (Pair LAC Flowchart-Spec)))
+     (make-sem-flowchart-pair 'EE "2026-2028" ee-2026-2028-flowchart))))
 
 
 ;; if only...

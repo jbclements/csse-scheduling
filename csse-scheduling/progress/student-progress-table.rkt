@@ -29,7 +29,8 @@
   : (Listof Requirement)
   (define key (list (list (string->symbol major)) cc))
   (hash-ref program-requirements key
-            (λ () (error "program requirements table doesn't have an entry for ~e"
+            (λ () (error 'major-requirements
+                         "program requirements table doesn't have an entry for ~e"
                          key))))
 
 (define max-num-requirements
