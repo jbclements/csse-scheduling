@@ -71,15 +71,16 @@
 (define passing-grades : (Listof String)
   '("A" "A-" "B+" "B" "B-" "C+" "C" "C-" "D+" "D" "D-" "CR"))
 
-(define (grade-names->pred [grade-names : (Listof Grade)]) :
+(define (grade-names->pred [grade-names : (Listof (U Grade 'now-enrolled))]) :
   (Grade -> Boolean)
   (λ ([g : Grade]) (not (not (member g grade-names)))))
 
+;; kind of a big hack: assume students will pass all their current courses:
 (define passing-grade?
-  (grade-names->pred passing-grades))
+  (grade-names->pred (cons 'now-enrolled passing-grades)))
 
 (define c-passing-grade?
-  (grade-names->pred c-passing-grades))
+  (grade-names->pred (cons 'now-enrolled c-passing-grades)))
 
 (define (any-grade? [g : Grade]) : Boolean
   #t)
@@ -1317,7 +1318,23 @@
   (check-equal? (missing-requirements 2017-2019-csc-requirements
                                       '((2178 "csc202" 4 "A")))
                 (remove* '("csc101" "csc202")
-                         (map (inst first ReqName Any) 2017-2019-csc-requirements))))
+                         (map (inst first ReqName Any) 2017-2019-csc-requirements)))
+
+  (: does-not-contain? (All (T) (T -> ((Listof T) -> Boolean))))
+  (define (does-not-contain? elt)
+    (λ (l) (not (member elt l))))
+  
+  ;; the current course should not still be required
+  (check-pred
+   (does-not-contain? "cpe2301")
+   (missing-requirements
+    (hash-ref program-requirements '((CPE) "2026-2028"))
+    '((2258 "csc202" 4000 "A")
+      (2262 "csc225" 4000 "B")
+      (2266 "csc357" 4000 "B")
+      (2268 "cpe2301" 1 now-enrolled)
+      (2268 "csc3449" 4 now-enrolled)
+      (2268 "csc4880" 4 now-enrolled)))))
 
 ;; what are the requirements of a typical transfer student?
 #;(missing-requirements (hash-ref program-requirements '((CSC) "2020-2021"))
@@ -1330,43 +1347,3 @@
 #;(missing-requirements (hash-ref program-requirements '((CSC) "2026-2028"))
                       '())
 
-(missing-requirements
- (hash-ref program-requirements '((EE) "2026-2028"))
- '((2238 "cpe133" 4000 "B")
-    (2238 "ee143" 1000 "A-")
-    (2238 "ee212" 3000 "C+")
-    (2238 "ee242" 1000 "A")
-    (2242 "cpe233" 0 "F")
-    (2242 "ee228" 0 "W")
-    (2242 "ee306" 3000 "D-")
-    (2242 "ee346" 1000 "A")
-    (2244 "ee228" 4000 "C+")
-    (2244 "ee255" 3000 "C")
-    (2244 "ee295" 1000 "A-")
-    (2248 "cpe233" 4000 "A")
-    (2248 "cpe328" 3000 "D")
-    (2248 "cpe368" 1000 "B")
-    (2252 "ee302" 3000 "B")
-    (2252 "ee307" 0 "D+")
-    (2252 "ee314" 3000 "B")
-    (2252 "ee342" 1000 "A-")
-    (2252 "ee347" 1000 "A-")
-    (2254 "ee307" 3000 "A")
-    (2254 "cpe329" 4000 "C+")
-    (2254 "ee335" 4000 "B")
-    (2254 "ee375" 1000 "A-")
-    (2258 "ee308" 3000 "B+")
-    (2258 "ee348" 1000 "A-")
-    (2258 "cpe441" 4000 "B")
-    (2258 "ee470" 3000 "C+")
-    (2258 "ee471" 1000 "B+")
-    (2262 "ee402" 0 "F")
-    (2262 "ee409" 3000 "B+")
-    (2262 "ee449" 1000 "A")
-    (2262 "ee460" 2000 "A-")
-    (2262 "cpe541" 4000 "C-")
-    (2264 "ee425" 0 "W")
-    (2264 "ee455" 0 "W")
-    (2264 "ee461" 2000 "A")
-    (2264 "ee470" 3000 "B+")
-    (2264 "ee471" 1000 "A-")))

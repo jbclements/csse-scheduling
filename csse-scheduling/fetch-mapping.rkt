@@ -6,12 +6,15 @@
          ee-lab-courses
          student-grades-cache
          latest-student-grades-cache
+         course-enrollment-cache
+         no-grade-students-cache
          majors-cache
          2188-1-student-grades
          2188-1-majors
          ;; just use dept-faculty-offerings instead:
          active-faculty
          offerings
+         offerings/tw
          )
 
 
@@ -24,12 +27,11 @@
 (define-runtime-path here-path ".")
 
 (define week-seconds (* 7 86400))
-(define cache-weeks 80)
-
+(define default-cache-weeks 80)
 
 ;; given a cache file name and a function from connection to value,
 ;; cache it
-(define (cache-query db-name name query-fn)
+(define (cache-query db-name name query-fn #:weeks [cache-weeks default-cache-weeks])
   (parameterize ([*current-cache-keys*
                   (list (λ ()
                           (floor (/ (current-seconds)
@@ -131,6 +133,31 @@
        conn
        (~a "SELECT id,qtr,course,units_earned,grade FROM latest_course_grade;"))))))
 
+(define (course-enrollment-cache)
+  (cache-query
+   "csseprogress"
+   "course-enrollment.withcache"
+   (λ (conn)
+     (query-rows
+      conn
+      (~a "SELECT id,qtr,course,units_attempted FROM enroll;")))))
+
+(define (no-grade-students-cache version)
+  (cache-query
+   "csseprogress"
+   (~a version "-no-grade-students.withcache")
+   (λ (conn)
+     (map
+      vector->list
+      (query-rows
+       conn
+       (~a "SELECT ids.id,am.plan FROM"
+           " ((SELECT id FROM csundergrad WHERE version=$1"
+           "    EXCEPT SELECT id FROM course_grade) ids"
+           "  INNER JOIN allmajors am ON ids.id=am.id AND am.version=$1)"
+           " WHERE plan_type='Major';")
+       version)))))
+
 (define (majors-cache version)
   (cache-query
    "csseprogress"
@@ -184,4 +211,22 @@
                " AND o.qtr <= $1"
                " GROUP BY o.instructor, o.qtr, o.subject, o.num")
            last-qtr)))))
+
+;; hack hack ... ish
+(define (offerings/tw qtr)
+  (cache-query
+   "term_workload"
+   (~a "term-workload-offerings-" qtr ".withcache")
+   (λ (conn)
+     (map vector->list
+          (query-rows
+           conn
+           (~a "SELECT o.subj,o.num,i.emplid,i.name FROM"
+               " (offering o INNER JOIN instructor i"
+               "   ON o.emplid=i.emplid AND o.term=i.term AND o.pos_nbr=i.pos_nbr"
+               "   AND o.term=$1"
+               "   AND (i.dept_ldescr='CENG-Comp Sci & Software Eng'"
+               "        OR i.dept_ldescr='CENG-Computer Engineering'))"
+               " GROUP BY o.subj,o.num,i.emplid,i.name ORDER BY i.name,o.subj,o.num")
+           qtr)))))
 

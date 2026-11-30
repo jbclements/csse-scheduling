@@ -19,8 +19,10 @@
   (match course
     [(? string? course)
      (set-member? supervisory-courses course)]
-    ;; special case, surely this is going to trip me up in the future...
-    [(list 'csc-sp) #t]
+    ;; setting these supervisory courses to #f... easier just to see them as deficits?
+    [(list 'csc-sp) #f]
+    [(list 'ee-senior-design-lab-1) #f]
+    [(list 'ee-senior-design-lab-2) #f]
     [(list sym)
      (match (assoc course simple-group-courses)
        [(cons _ (list course-ids ...))
@@ -82,12 +84,20 @@
      cpe-signals
      ee-TE-0
      ee-TE-1
-     ee-TE-2)
+     ee-TE-2
+     ee-TE-sem-0
+     ee-TE-sem-1
+     ee-TE-sem-2
+     ee-TE-sem-3
+     ee-senior-design-lab-1
+     ee-senior-design-lab-2)
    '(CSCMS5TE
      CSCMSOTE
      CSMINORELEC
      CSCTE
-     CPETE)))
+     CPETE
+     CSCSEMTE
+     CPESEMTE)))
 
 ;; are these group courses supervisory?
 ;; NB: when you add a group course with a special definition you need

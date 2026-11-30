@@ -7,7 +7,7 @@
 (define-type Qtr Natural)
 (define-type CPTN Natural) ;; Cal Poly Term Number. Replaces Qtr, essentially
 (define-type Course-Id String)
-(define-type Grade String)
+(define-type Grade (U String 'now-enrolled))
 (define-type Units Real)
 (define-type Grade-Record (List Qtr Course-Id Units Grade))
 
@@ -15,7 +15,7 @@
 (define gr-qtr gr-term) ;; bridge
 (define gr-course : (Grade-Record -> Course-Id) second)
 (define gr-units : (Grade-Record -> Units) third)
-(define gr-grade : (Grade-Record -> String) fourth)
+(define gr-grade : (Grade-Record -> (U String 'now-enrolled)) fourth)
 
 ;; the name of a graduation-requirement
 ;; ... combine with Course-Or-Group
@@ -59,7 +59,7 @@
 ;; NOTE: there's definitely overlap. csc-bs and csc-bs-firstyear overlap,
 ;; and so do csc-bs and csse-cia-minor
 (define-type Category (U 'csc-bs 'cpe-bs 'se-bs 'ee-bs 'bmed-bs
-                         'enve-bs 'gene-bs 'ime-bs 'mate-bs 'me-bs
+                         'enve-bs 'ime-bs 'mate-bs 'me-bs
                          'csc-bs-firstyear 'cpe-bs-firstyear 'se-bs-firstyear
                          'csc-new-transfer 'cpe-new-transfer 'se-new-transfer
                          'ee-bs-firstyear
@@ -68,8 +68,12 @@
                          
                          'laes-csc-bs
 
+                         'gene-bs
+                         'gene-bs-firstyear
+
                          'stat-bs
                          'stat-bs-firstyear
+                         
                          'math-bs-firstyear
                          'math-bs
 

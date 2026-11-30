@@ -41,6 +41,9 @@
    (cons '(ee-sp-1) '("ee461" "ee463"))
    (cons '(ee-sp-2) '("ee462" "ee464"))
    (cons '(se-databases) '("csc3660" "csc3665"))
+
+   (cons '(ee-senior-design-lab-1) '("ee4463" "ee4465"))
+   (cons '(ee-senior-design-lab-2) '("ee4464" "ee4466"))
    ))
 
 ;; make sure they're all canonical

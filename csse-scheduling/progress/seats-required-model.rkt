@@ -158,13 +158,24 @@
                                  [start-qtr : Qtr]
                                  [stop-qtr : Qtr]
                                  [scc : (Student -> CatalogCycle)]
-                                 [omit-first-year? : Boolean])
+                                 [omit-first-year? : Boolean]
+                                 [add-current-enrolled-courses? : Boolean #f])
   : (Listof (Listof Seat-Requirement))
   (define version-str (string-append (number->string model-qtr) "-1"))
-  ;; cast could fail...
-  (define start-idx (cast (sub1 (qtr-subtract/no-summer start-qtr (summer->spring model-qtr))) Natural))
-  (define stop-idx (cast (sub1 (qtr-subtract/no-summer stop-qtr (summer->spring model-qtr))) Natural))
-  (define students (get-students version-str))
+  ;; must subtract one more if pulling a quarter from enrolls
+  (define index-sub (cond [add-current-enrolled-courses? 2]
+                          [else 1]))
+  ;; cast could fail if we are in the term zero...
+  (define start-idx (cast (- (qtr-subtract/no-summer start-qtr (summer->spring model-qtr)) index-sub) Natural))
+  (define stop-idx (cast (- (qtr-subtract/no-summer stop-qtr (summer->spring model-qtr)) index-sub) Natural))
+  (define students (cond
+                     [add-current-enrolled-courses?
+                      (define after-model-qtr (next-qtr model-qtr))
+                      (when (<= start-qtr after-model-qtr)
+                        (error 'seat-requirements/range
+                               "can't include current courses when start quarter is = after-model-qtr"))
+                      (get-students-incl-current-enrolls version-str after-model-qtr)]
+                     [else (get-students version-str)]))
   (define chosen-students
     (cond [omit-first-year?
            (filter (compose not (make-first-year-filter start-qtr)) students)]
@@ -227,39 +238,6 @@
      (Seat-Requirement-qtr-req f)
      (apply + (map Seat-Requirement-seats g)))))
 
-;; provide the old interface for existing users:
-;; can I just dump this?
-#;(define (seats-required/range [version-str : String]
-                              [start-qtr : Natural]
-                              [stop-qtr : Natural]
-                              [cc : CatalogCycle]
-                              [omit-first-year? : Boolean #f])
-  : (Listof (List ReqName Real))
-  (define requirements (seat-requirements/range version-str
-                                                start-qtr
-                                                stop-qtr
-                                                cc
-                                                omit-first-year?))
-  (define tuples : (Listof (List ReqName Real))
-    (for/list ([req (in-list requirements)])
-      (list (Seat-Requirement-course req)
-            (Seat-Requirement-seats req))))
-  (define summed-tuples
-    (for/list : (Listof (List ReqName Real))
-      ([tuple-group (in-list (group-by (inst first ReqName) tuples))])
-      (list (first (first tuple-group)) (apply + (map (inst second Any Real) tuple-group)))))
-  ((inst sort (List ReqName Real) ReqName)
-   summed-tuples
-   req-name<?
-   #:key (ann first ((List ReqName Real) -> ReqName))))
-
-;; given a version-string and a number of quarters to predict,
-;; return the number of seats of each requirement required
-#;(define (seats-required [version-str : String] [qtrs-to-predict : Natural]
-                        [cc : CatalogCycle]
-                        [omit-first-year? : Boolean])
-  : (Listof (List ReqName Real))
-  (seats-required/range version-str 0 qtrs-to-predict cc omit-first-year?))
 
 (define (req-name<? [a : ReqName] [b : ReqName]) : Boolean
   (cond [(string? a)
