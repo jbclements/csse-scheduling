@@ -8,9 +8,12 @@
          ;"types.rkt"
          "qtr-math.rkt")
 
-(provide spare-capacity-check
-         semester-spare-capacity-check
-         availability->total-wtus)
+(provide qtr-spare-capacity-check
+         sem-spare-capacity-check
+         qtr-availability->total-wtus
+         sem-availability->total-wtus
+         AvailSexp
+         AssignedSexp)
 
 (define-type AvailSexp
   (U 'tt-standard
@@ -92,28 +95,33 @@
 (define tt-sem-second-year-wtus tt-sem-first-year-wtus)
 
 ;; only doing this for semesters...
-;; an availrec represents the wtus that this instructor
+;; an WTUDist represents the wtus that this instructor
 ;; has available; it can either be a pooled number of total wtu, or
 ;; a split number of WTUs. 
-(define-type AvailRec (U TotalAvail SplitAvail))
-(struct TotalAvail ([total : Real]) #:transparent)
-(struct SplitAvail ([fall : Real] [spring : Real]) #:transparent)
+(define-type WTUDist (U YearWTUs SemWTUs QtrWTUs UnkWTUs))
+(struct YearWTUs ([total : Real]) #:transparent)
+(struct SemWTUs ([fall : Real] [spring : Real]) #:transparent)
+(struct QtrWTUs ([fall : Real] [winter : Real] [spring : Real]) #:transparent)
+;; not our instructors, no data on their availability:
+(struct UnkWTUs () #:transparent)
 
 (define-type NNER Nonnegative-Exact-Rational)
 (define-predicate nner? NNER)
 
-;; this is for quarters... Don't want to deal with renaming.
-(define (spare-capacity-check [qtr : CPTN]
+(define (qtr-spare-capacity-check [qtr : CPTN]
                               [scheduled : (Listof InstructorA)]
-                              [availability : (Listof (List Symbol AvailSexp))])
+                              [availability : (Listof (List Symbol AvailSexp))]
+                              [assigned-time : (Listof (List Symbol AssignedSexp))])
+  (when (not (equal? assigned-time '()))
+    (error 'qtr-spare-capacity-check "unimplemented: assigned time for qtrs"))
   ((inst spare-capacity-check/helper InstructorA)
    qtr scheduled car qtr-instructor-availability availability '()))
 
 ;; this one is for semesters
-(define (semester-spare-capacity-check [qtr : CPTN]
-                                       [scheduled : (Listof InstructorSA)]
-                              [availability : (Listof (List Symbol AvailSexp))]
-                              [assigned-time : (Listof (List Symbol AssignedSexp))])
+(define (sem-spare-capacity-check [qtr : CPTN]
+                                  [scheduled : (Listof InstructorSA)]
+                                  [availability : (Listof (List Symbol AvailSexp))]
+                                  [assigned-time : (Listof (List Symbol AssignedSexp))])
   ((inst spare-capacity-check/helper InstructorSA)
    qtr scheduled car semester-instructor-availability availability assigned-time))
 
@@ -211,8 +219,8 @@
       ;; perform no checks, return zero.
       ['not-ours 0]
       [other (error 'spare-wtus "unrecognized availability format (1): ~e" other)]))
-  (define total-wtus (availability->total-wtus
-                      availability))
+  (define total-wtus
+    (wtudist->total-wtus (avail-sexp->wtudist availability)))
   (list name
         (round-to-hundredth spare-wtus)
         (round-to-hundredth total-wtus)))
@@ -223,50 +231,32 @@
 (define (semester-instructor-availability
          [name : Symbol] [schedule : InstructorSA] [this-cycle : CatalogCycle]
          [base-availability : AvailSexp]
-         ;; unused, so far.
          [assigned-time : AssignedSexp])
   : (List Symbol Real Real)
   (define (check-some-terms [terms : (Listof (U 'f 's))] [wtus : Real])
     (check-wtus this-cycle name schedule terms wtus))
-  (define availability (subtract-availability
-                        (avail-sexp->availrec base-availability)
-                        (assigned-time-sexp->availrec assigned-time)))
+  (define availability (subtract-wtudist
+                        (avail-sexp->wtudist base-availability)
+                        (assigned-time-sexp->wtudist assigned-time)))
   (define spare-wtus
-    ;; cast must succeed by earlier intersection check:
     (match availability
-      ['tt-standard (check-some-terms '(f s) tt-sem-standard-wtus)]
-      ['tt-first-year (check-some-terms '(f s) tt-sem-first-year-wtus)]
-      ['tt-second-year (check-some-terms '(f s) tt-sem-second-year-wtus)]
-      ['lec-standard (check-some-terms '(f s) lec-sem-standard-wtus)]
-      ['absent (check-some-terms '(f s) absent-wtus)]
-      [(list 'total (? real? wtus)) (check-some-terms '(f s) wtus)]
-      [(list (list 'f (? real? fall-wtus))
-             (list 's (? real? spring-wtus)))
+      [(YearWTUs wtus) (check-some-terms '(f s) wtus)]
+      [(SemWTUs fall-wtus spring-wtus)
        (+ (check-some-terms '(f) fall-wtus)
           (check-some-terms '(s) spring-wtus))]
-      ;; perform no checks, return zero.
-      ['not-ours 0]
-      [other (error 'semester-spare-wtus "unrecognized availability format (1): ~e" other)]))
-  (define total-wtus (availability->total-wtus
-                      availability
-                      #:sem #t))
+      [(UnkWTUs) 0]))
+  (define total-wtus (wtudist->total-wtus availability))
   (list name
         (round-to-hundredth spare-wtus)
         (round-to-hundredth total-wtus)))
 
-(define (availability->total-wtus [availability : AvailSexp] [assigned-time : AssignedSexp 'no-data] #:sem [semester? #f])
-  (cond [semester?
-         (define availrec (avail-sexp->availrec availability))
-         (match availrec
-           [(TotalAvail n) n]
-           [(SplitAvail f s) (+ f s)])]
-        [else (qtr-availability->total-wtus availability assigned-time)]))
+;; given an availability sexp and an assigned-time sexp, return the total
+;; number of available WTUs for the year
+(define (sem-availability->total-wtus [availability : AvailSexp]
+                                      [assigned-time : AssignedSexp])
+  (wtudist->total-wtus (avail-sexp->wtudist availability)))
 
-(define (qtr-availability->total-wtus [availability : AvailSexp] [assigned-time : AssignedSexp]) : Real
-  (unless (equal? assigned-time 'no-data)
-    (error 'qtr-availability->total-wtus
-           ;; should only be called on quarters, with assigned-time missing....
-           "refactor fail, shouldn't get here with assigned time."))
+(define (qtr-availability->total-wtus [availability : AvailSexp]) : Real
   (match availability
     ['tt-standard tt-qtr-standard-wtus]
     ['tt-first-year tt-qtr-first-year-wtus]
@@ -296,7 +286,7 @@
 ;; given a catalog cycle, a name (used for error printout), a schedule,
 ;; a list of seasons of interest, and a WTU limit, print a message if the 
 ;; sum of the scheduled wtus are > than the limit,
-;; then return spare wtus
+;; then return spare wtus. can be negative.
 (define (check-wtus [this-cycle : CatalogCycle]
                     [name : Symbol] [schedule : (U InstructorSA InstructorA)]
                     [year-seasons : (Listof (U 'f 'w 's))]
@@ -316,34 +306,52 @@
               name wtu-sum limit year-seasons))
     (- limit wtu-sum))
 
-
 (define (round-to-hundredth [n : Real]) : Real
   (/ (round (* n 100)) 100))
 
-;; map the sexp spec of availability to an availrec
-(define (avail-sexp->availrec [availability : AvailSexp]) : AvailRec
+;; map the sexp spec of availability to an wtudist
+(define (avail-sexp->wtudist [availability : AvailSexp]) : WTUDist
   (match availability
-    ['tt-standard  (TotalAvail tt-sem-standard-wtus)]
-    ['tt-first-year (TotalAvail tt-sem-first-year-wtus)]
-    ['tt-second-year (TotalAvail  tt-sem-second-year-wtus)]
-    ['lec-standard (TotalAvail lec-sem-standard-wtus)]
-    ['absent (TotalAvail absent-wtus)]
-    [(list 'total (? nner? wtus)) (TotalAvail wtus)]
-    [(list (list 'f (? nner? fall-wtus))
-           (list 's (? nner? spring-wtus)))
-     (SplitAvail fall-wtus spring-wtus)]
+    ['tt-standard  (YearWTUs tt-sem-standard-wtus)]
+    ['tt-first-year (YearWTUs tt-sem-first-year-wtus)]
+    ['tt-second-year (YearWTUs  tt-sem-second-year-wtus)]
+    ['lec-standard (YearWTUs lec-sem-standard-wtus)]
+    ['absent (YearWTUs absent-wtus)]
+    [(list 'total (? real? wtus)) (YearWTUs wtus)]
+    [(list (list 'f (? real? fall-wtus))
+           (list 's (? real? spring-wtus)))
+     (SemWTUs fall-wtus spring-wtus)]
     ;; perform no checks, return zero.
-    ['not-ours (TotalAvail 0)]
-    [other (error 'avail-sexp->availrec "unrecognized availability format (1): ~e" other)]))
+    ['not-ours (YearWTUs 0)]
+    [other (error 'avail-sexp->wtudist "unrecognized availability format (1): ~e" other)]))
+
+(define (qtr-avail-sexp->wtudist [availability : AvailSexp]) : WTUDist
+  (match availability
+    ['tt-standard  (YearWTUs tt-qtr-standard-wtus)]
+    ['tt-first-year (YearWTUs tt-qtr-first-year-wtus)]
+    ['tt-second-year (YearWTUs  tt-qtr-second-year-wtus)]
+    ['lec-standard (YearWTUs lec-qtr-standard-wtus)]
+    ['absent (YearWTUs absent-wtus)]
+    [(list 'total (? nner? wtus)) (YearWTUs wtus)]
+    [(list (list 'f (? real? fall-wtus))
+           (list 'w (? real? winter-wtus))
+           (list 's (? real? spring-wtus)))
+     (QtrWTUs fall-wtus winter-wtus spring-wtus)]
+    ;; perform no checks, return zero.
+    ['not-ours (YearWTUs 0)]
+    [other (error 'avail-sexp->wtudist "unrecognized availability format (1): ~e" other)]))
 
 
-;; map the sexp spec of assigned-time to an availrec. return a split-avail if possible
+;; map the sexp spec of assigned-time to an wtudist. return a SemWTUs if possible
 ;; (makes subtraction work for all kinds of availability).
-(define (assigned-time-sexp->availrec [assigned-time : AssignedSexp]) : AvailRec
+(define (assigned-time-sexp->wtudist [assigned-time : AssignedSexp]) : WTUDist
   (match assigned-time
-    [(list 'total 0) (SplitAvail 0 0)]
-    [(list 'total (? nner? r)) (TotalAvail r)]
-    ['no-data (SplitAvail 0 0)]))
+    [(list 'total 0) (SemWTUs 0 0)]
+    [(list 'total (? real? r)) (YearWTUs r)]
+    [(list (list 'f (? real? f))
+           (list 's (? real? s)))
+     (SemWTUs f s)]
+    ['no-data (SemWTUs 0 0)]))
 
 
 (define (nonneg-check [x : Real]) : Real
@@ -351,25 +359,72 @@
          (error 'pos-check "number was expected to be nonnegative: ~e" x)]
         [else x]))
 
-(define (subtract-availability [availability : AvailRec] [assigned-time : AvailRec])
+;; subtract assigned-time from availability... but actually, just
+;; subtract one wtudist from another
+(define (subtract-wtudist [availability : WTUDist] [assigned-time : WTUDist]) : WTUDist
   (match* (availability assigned-time)
-    [((TotalAvail a1) (TotalAvail b1))
-     (TotalAvail (nonneg-check (- a1 b1)))]
-    [((TotalAvail a1) (SplitAvail b1 b2))
-     (TotalAvail (nonneg-check (- a1 (+ b1 b2))))]
-    [((SplitAvail a1 a2) (SplitAvail b1 b2))
-     (SplitAvail (nonneg-check (- a1 b1)) (nonneg-check (- a2 b2)))]
+    [((UnkWTUs) _) (UnkWTUs)]
+    [((YearWTUs a1) (YearWTUs b1))
+     (YearWTUs (nonneg-check (- a1 b1)))]
+    [((YearWTUs a1) (SemWTUs b1 b2))
+     (YearWTUs (nonneg-check (- a1 (+ b1 b2))))]
+    [((SemWTUs a1 a2) (SemWTUs b1 b2))
+     (SemWTUs (nonneg-check (- a1 b1)) (nonneg-check (- a2 b2)))]
     [(other1 other2)
-     (error 'subtract-availability "can't subtract total availability ~e from split availability ~e"
+     (error 'subtract-availability "can't subtract yearly wtu dist ~e from split wtu dist ~e"
             assigned-time availability)]))
+
+;; given a wtu distribution representing wtu availability, return
+;; the sum. NB for uses of this function, it makes sense to return
+;; availability zero for UnkWTUs
+(define (wtudist->total-wtus [availability : WTUDist]) : Real
+  (match availability
+    [(UnkWTUs) 0]
+    [(YearWTUs wtus) wtus]
+    [(SemWTUs f s) (+ f s)]
+    [(QtrWTUs f w s) (+ f w s)]))
 
 (module+ test
   (require typed/rackunit)
-  (check-equal? (qtr-availability->total-wtus 'lec-standard 'no-data) 45)
-  (check-equal? (availability->total-wtus 'lec-standard 'no-data #:sem #t) 30)
-  (check-equal? (qtr-availability->total-wtus '(fall-winter 3.3) 'no-data) 3.3)
-  (check-equal? (qtr-availability->total-wtus '((f 10) (w 2) (s 9)) 'no-data) 21)
-  (check-equal? (availability->total-wtus '((f 10) (s 9)) 'no-data #:sem #t) 19)
+  (check-equal? (qtr-availability->total-wtus 'lec-standard) 45)
+  (check-equal? (sem-availability->total-wtus 'lec-standard 'no-data) 30)
+  (check-equal? (qtr-availability->total-wtus '(fall-winter 3.3)) 3.3)
+  (check-equal? (qtr-availability->total-wtus '((f 10) (w 2) (s 9))) 21)
+  (check-equal? (sem-availability->total-wtus '((f 10) (s 9)) 'no-data) 19)
   
-  (check-equal? (qtr-availability->total-wtus '(total 30) 'no-data) 30)
-  (check-equal? (availability->total-wtus '(total 30) 'no-data #:sem #t) 30))
+  (check-equal? (qtr-availability->total-wtus '(total 30)) 30)
+  (check-equal? (sem-availability->total-wtus '(total 30) 'no-data) 30)
+
+  (check-equal? (check-wtus (ann "2026-2028" CatalogCycle)
+                            'gonzo
+                            '(gonzo (f csc3300) (s csc2001 csc2001L csc3300))
+                            '(f s)
+                            20)
+                #e8.4)
+  
+  (check-equal? (semester-instructor-availability
+                 'gonzo
+                 '(gonzo (f csc3300) (s csc2001 csc2001L csc3300))
+                 "2026-2028"
+                 'tt-standard
+                 '(total 3.3))
+                (list 'gonzo 3.6 (- 18.5 3.3)))
+
+  (check-exn
+   #px"can't subtract"
+   (λ () (semester-instructor-availability
+                 'gonzo
+                 '(gonzo (f csc3300) (s csc2001 csc2001L csc3300))
+                 "2026-2028"
+                 '((f 10) (s 4))
+                 '(total 3.3))))
+
+  ;; should print message "instructor 'gonzo has ...
+  (check-equal?
+   (semester-instructor-availability
+    'gonzo
+    '(gonzo (f csc3300) (s csc2001 csc2001L csc3300))
+    "2026-2028"
+    '((f 10) (s 4))
+    '((f 3) (s 0)))
+   (list 'gonzo (+ (- #e7 #e3.3) (- #e4 #e8.3)) 11)))
