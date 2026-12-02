@@ -98,6 +98,9 @@
                          ;; warning! overlaps with other groups:
                          'csse-cia-minor
                          'csse-data-minor
+                         ;; there's now a data *major*:
+                         'data-bs-firstyear
+                         
                          'csse-bioinf-minor
 
                          'non-csse-data-minor
