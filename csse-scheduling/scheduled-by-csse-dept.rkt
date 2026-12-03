@@ -24,6 +24,7 @@
  2022-course-set
  course-id->names
  configuration->wtus
+ requirement-wtus
  )
 
 ;; cycles before this can be ignored for the purposes of determining
@@ -372,6 +373,18 @@
         (* activity-unit-wtus     (cast (string->number (cast activities String)) Nonnegative-Exact-Rational)))]
     [other #f]))
 
+;; return the number of wtus required for a requirement. In the case of (say) a technical elective, we
+;; just have to guess...
+(define (requirement-wtus [cc : CatalogCycle] [course : ReqName]) : Nonnegative-Exact-Rational
+  (cond [(and (string? course) (canonical-id? course))
+         (cycle-course-wtus cc course)]
+        [else
+         (match course
+           ['(CSCMS5TE) 4]
+           [other
+            (printf "guessing 4 wtus for course ~v\n"
+                    course)
+            4])]))
 
 (module+ test
 

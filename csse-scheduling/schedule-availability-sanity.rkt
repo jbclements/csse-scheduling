@@ -254,7 +254,9 @@
 ;; number of available WTUs for the year
 (define (sem-availability->total-wtus [availability : AvailSexp]
                                       [assigned-time : AssignedSexp])
-  (wtudist->total-wtus (avail-sexp->wtudist availability)))
+  (wtudist->total-wtus (subtract-wtudist
+                        (avail-sexp->wtudist availability)
+                        (assigned-time-sexp->wtudist assigned-time))))
 
 (define (qtr-availability->total-wtus [availability : AvailSexp]) : Real
   (match availability
@@ -302,8 +304,8 @@
                      (cdr (cast (assoc t (cdr schedule))
                                 (Pairof Symbol QuarterA))))))))
     (when (< (+ limit 1e-5) wtu-sum)
-      (printf "instructor ~v has ~v > ~v wtus for quarters ~v\n"
-              name wtu-sum limit year-seasons))
+      (printf "instructor ~v has ~a > ~a wtus for quarters ~v\n"
+              name (~r wtu-sum #:precision 2) (~r limit #:precision 2) year-seasons))
     (- limit wtu-sum))
 
 (define (round-to-hundredth [n : Real]) : Real
@@ -395,6 +397,8 @@
   (check-equal? (qtr-availability->total-wtus '(total 30)) 30)
   (check-equal? (sem-availability->total-wtus '(total 30) 'no-data) 30)
 
+  (check-equal? (sem-availability->total-wtus 'tt-standard '(total 11)) #e7.5)
+  
   (check-equal? (check-wtus (ann "2026-2028" CatalogCycle)
                             'gonzo
                             '(gonzo (f csc3300) (s csc2001 csc2001L csc3300))
@@ -427,4 +431,7 @@
     "2026-2028"
     '((f 10) (s 4))
     '((f 3) (s 0)))
-   (list 'gonzo (+ (- #e7 #e3.3) (- #e4 #e8.3)) 11)))
+   (list 'gonzo (+ (- #e7 #e3.3) (- #e4 #e8.3)) 11))
+
+
+  )

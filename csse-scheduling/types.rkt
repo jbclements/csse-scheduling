@@ -24,7 +24,7 @@
 (define-type Major-Abbr (U "CSC" "CPE" "SE" "EE"))
 
 (define-type Course-Or-Group (U Course-Id CourseGroup))
-(define-type CourseGroup (Listof Symbol))
+(define-type CourseGroup (List Symbol))
 
 (define-type Maybe-Qtr Maybe-CPTN)
 (define-type Maybe-CPTN (U CPTN #f))
